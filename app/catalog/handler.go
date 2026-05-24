@@ -21,10 +21,10 @@ type Product struct {
 }
 
 type CatalogHandler struct {
-	repo *models.ProductsRepository
+	repo ProductRepository
 }
 
-func NewCatalogHandler(r *models.ProductsRepository) *CatalogHandler {
+func NewCatalogHandler(r ProductRepository) *CatalogHandler {
 	return &CatalogHandler{
 		repo: r,
 	}
