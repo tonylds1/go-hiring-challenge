@@ -7,6 +7,10 @@ import (
 	"github.com/mytheresa/go-hiring-challenge/models"
 )
 
+type ProductRepository interface {
+	GetAllProducts() ([]models.Product, error)
+}
+
 type Response struct {
 	Products []Product `json:"products"`
 }
