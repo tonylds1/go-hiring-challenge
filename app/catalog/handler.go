@@ -50,9 +50,12 @@ func (h *CatalogHandler) HandleGet(w http.ResponseWriter, r *http.Request) {
 	}
 
 	limit, err := parseIntParam(q.Get("limit"), 10)
-	if err != nil || limit < 1 || limit > 100 {
+	if err != nil || limit < 1 {
 		api.ErrorResponse(w, http.StatusBadRequest, "invalid limit")
 		return
+	}
+	if limit > 100 {
+		limit = 100
 	}
 
 	filter := models.ProductFilter{

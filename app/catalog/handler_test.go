@@ -13,7 +13,7 @@ import (
 )
 
 type mockRepo struct {
-	listProducts    func(f models.ProductFilter) ([]models.Product, int64, error)
+	listProducts     func(f models.ProductFilter) ([]models.Product, int64, error)
 	getProductByCode func(code string) (*models.Product, error)
 }
 
@@ -118,6 +118,158 @@ func TestHandleGetByCode(t *testing.T) {
 		rec := httptest.NewRecorder()
 
 		handler.HandleGetByCode(rec, req)
+
+		assert.Equal(t, http.StatusInternalServerError, rec.Code)
+	})
+}
+
+func TestHandleGet(t *testing.T) {
+	clothingCategory := models.Category{Code: "clothing", Name: "Clothing"}
+
+	sampleProducts := []models.Product{
+		{
+			Code:     "PROD001",
+			Price:    decimal.NewFromFloat(10.99),
+			Category: clothingCategory,
+		},
+	}
+
+	t.Run("empty list returns 200 with empty products and total 0", func(t *testing.T) {
+		repo := &mockRepo{
+			listProducts: func(f models.ProductFilter) ([]models.Product, int64, error) {
+				return []models.Product{}, 0, nil
+			},
+		}
+		req := httptest.NewRequest(http.MethodGet, "/catalog", nil)
+		rec := httptest.NewRecorder()
+		NewCatalogHandler(repo).HandleGet(rec, req)
+
+		assert.Equal(t, http.StatusOK, rec.Code)
+		var resp Response
+		assert.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp))
+		assert.Empty(t, resp.Products)
+		assert.Equal(t, int64(0), resp.Total)
+	})
+
+	t.Run("list with products returns 200 with code, price and category", func(t *testing.T) {
+		repo := &mockRepo{
+			listProducts: func(f models.ProductFilter) ([]models.Product, int64, error) {
+				return sampleProducts, 1, nil
+			},
+		}
+		req := httptest.NewRequest(http.MethodGet, "/catalog", nil)
+		rec := httptest.NewRecorder()
+		NewCatalogHandler(repo).HandleGet(rec, req)
+
+		assert.Equal(t, http.StatusOK, rec.Code)
+		var resp Response
+		assert.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp))
+		assert.Len(t, resp.Products, 1)
+		assert.Equal(t, "PROD001", resp.Products[0].Code)
+		assert.Equal(t, 10.99, resp.Products[0].Price)
+		assert.Equal(t, "clothing", resp.Products[0].Category.Code)
+		assert.Equal(t, int64(1), resp.Total)
+	})
+
+	t.Run("pagination params are propagated to repository", func(t *testing.T) {
+		var captured models.ProductFilter
+		repo := &mockRepo{
+			listProducts: func(f models.ProductFilter) ([]models.Product, int64, error) {
+				captured = f
+				return []models.Product{}, 0, nil
+			},
+		}
+		req := httptest.NewRequest(http.MethodGet, "/catalog?offset=5&limit=20", nil)
+		rec := httptest.NewRecorder()
+		NewCatalogHandler(repo).HandleGet(rec, req)
+
+		assert.Equal(t, http.StatusOK, rec.Code)
+		assert.Equal(t, 5, captured.Offset)
+		assert.Equal(t, 20, captured.Limit)
+	})
+
+	t.Run("limit above 100 is capped to 100", func(t *testing.T) {
+		var captured models.ProductFilter
+		repo := &mockRepo{
+			listProducts: func(f models.ProductFilter) ([]models.Product, int64, error) {
+				captured = f
+				return []models.Product{}, 0, nil
+			},
+		}
+		req := httptest.NewRequest(http.MethodGet, "/catalog?limit=200", nil)
+		rec := httptest.NewRecorder()
+		NewCatalogHandler(repo).HandleGet(rec, req)
+
+		assert.Equal(t, http.StatusOK, rec.Code)
+		assert.Equal(t, 100, captured.Limit)
+	})
+
+	t.Run("limit 0 returns 400", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/catalog?limit=0", nil)
+		rec := httptest.NewRecorder()
+		NewCatalogHandler(&mockRepo{}).HandleGet(rec, req)
+
+		assert.Equal(t, http.StatusBadRequest, rec.Code)
+	})
+
+	t.Run("negative limit returns 400", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/catalog?limit=-1", nil)
+		rec := httptest.NewRecorder()
+		NewCatalogHandler(&mockRepo{}).HandleGet(rec, req)
+
+		assert.Equal(t, http.StatusBadRequest, rec.Code)
+	})
+
+	t.Run("negative offset returns 400", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/catalog?offset=-1", nil)
+		rec := httptest.NewRecorder()
+		NewCatalogHandler(&mockRepo{}).HandleGet(rec, req)
+
+		assert.Equal(t, http.StatusBadRequest, rec.Code)
+	})
+
+	t.Run("category filter is propagated to repository", func(t *testing.T) {
+		var captured models.ProductFilter
+		repo := &mockRepo{
+			listProducts: func(f models.ProductFilter) ([]models.Product, int64, error) {
+				captured = f
+				return []models.Product{}, 0, nil
+			},
+		}
+		req := httptest.NewRequest(http.MethodGet, "/catalog?category=clothing", nil)
+		rec := httptest.NewRecorder()
+		NewCatalogHandler(repo).HandleGet(rec, req)
+
+		assert.Equal(t, http.StatusOK, rec.Code)
+		assert.Equal(t, "clothing", captured.CategoryCode)
+	})
+
+	t.Run("price_lt filter is propagated to repository", func(t *testing.T) {
+		var captured models.ProductFilter
+		repo := &mockRepo{
+			listProducts: func(f models.ProductFilter) ([]models.Product, int64, error) {
+				captured = f
+				return []models.Product{}, 0, nil
+			},
+		}
+		req := httptest.NewRequest(http.MethodGet, "/catalog?price_lt=15.00", nil)
+		rec := httptest.NewRecorder()
+		NewCatalogHandler(repo).HandleGet(rec, req)
+
+		assert.Equal(t, http.StatusOK, rec.Code)
+		assert.NotNil(t, captured.PriceLessThan)
+		assert.Equal(t, "15", captured.PriceLessThan.String())
+	})
+
+	t.Run("repository error returns 500", func(t *testing.T) {
+		repo := &mockRepo{
+			listProducts: func(f models.ProductFilter) ([]models.Product, int64, error) {
+				return nil, 0, errors.New("db error")
+			},
+		}
+		req := httptest.NewRequest(http.MethodGet, "/catalog", nil)
+		rec := httptest.NewRecorder()
+		NewCatalogHandler(repo).HandleGet(rec, req)
 
 		assert.Equal(t, http.StatusInternalServerError, rec.Code)
 	})
