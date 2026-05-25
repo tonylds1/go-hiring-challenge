@@ -1,9 +1,9 @@
 package models
 
 type Category struct {
-	ID   uint   `gorm:"primaryKey"`
-	Code string `gorm:"uniqueIndex;not null"`
-	Name string `gorm:"not null"`
+	ID   uint   `gorm:"primaryKey" json:"-"`
+	Code string `gorm:"uniqueIndex;not null" json:"code"`
+	Name string `gorm:"not null" json:"name"`
 }
 
 func (c *Category) TableName() string {

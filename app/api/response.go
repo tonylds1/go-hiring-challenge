@@ -14,6 +14,6 @@ func ErrorResponse(w http.ResponseWriter, status int, message string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	json.NewEncoder(w).Encode(struct {
-		Error string `json:"erro"`
+		Error string `json:"error"`
 	}{Error: message})
 }
