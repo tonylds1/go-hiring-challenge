@@ -10,6 +10,9 @@ run ::
 test ::
 	@go test -v -count=1 -race ./... -coverprofile=coverage.out -covermode=atomic
 
+build ::
+	@go build ./...
+	
 docker-up ::
 	docker compose up -d
 
