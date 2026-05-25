@@ -1,6 +1,8 @@
 package models
 
 import (
+	"errors"
+
 	"github.com/shopspring/decimal"
 	"gorm.io/gorm"
 )
@@ -45,4 +47,17 @@ func (r *ProductsRepository) ListProducts(f ProductFilter) ([]Product, int64, er
 	}
 
 	return products, total, nil
+}
+
+func (r *ProductsRepository) GetProductByCode(code string) (*Product, error) {
+	var product Product
+	err := r.db.Preload("Category").Preload("Variants").
+		Where("code = ?", code).First(&product).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &product, nil
 }

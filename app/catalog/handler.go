@@ -11,6 +11,7 @@ import (
 
 type ProductRepository interface {
 	ListProducts(f models.ProductFilter) ([]models.Product, int64, error)
+	GetProductByCode(code string) (*models.Product, error)
 }
 
 type Category struct {
